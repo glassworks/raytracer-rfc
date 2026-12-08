@@ -14,9 +14,9 @@ Status: Draft
 
 ## Specification
 
-This draft answers two questions: the colour of a ray that hits nothing, and how a colour becomes a byte. The other questions are still open.
+This draft answers two questions: the colour of a ray that hits nothing (2.1), and how a colour becomes a byte (2.3). Section 2.2 is for shadows and ambient. The other questions are still open.
 
-### A ray that hits nothing: the sky
+### 2.1 A ray that hits nothing: the sky
 
 - A ray that hits nothing MUST get the scene's `background` colour (part 01), exactly as written in the file.
 - This holds for every ray that is given a colour: a ray from the camera, and a ray reflected by a polished surface.
@@ -24,7 +24,7 @@ This draft answers two questions: the colour of a ray that hits nothing, and how
 - Neither the sun nor `ambient` changes the sky. A renderer MUST NOT light it or shade it.
 - A shadow ray that hits nothing means the point is lit. It gives no colour of its own.
 
-### From colour to byte
+### 2.3 From colour to byte
 
 A pixel's colour is three numbers, red, green and blue, that may be above 1 after lighting and reflections. Each one becomes a byte from 0 to 255 in this order:
 
@@ -67,9 +67,9 @@ A colour out of range, `(1.2, 0.5, -0.1)`:
 **The client's renders are the evidence.** We read the pixels of `client/set-1/set.png` and `client/test-scene.png`:
 
 - Every sky pixel in both images is `(114, 158, 216)`: the same value from the top of the image to the horizon, and from left to right. The sky has no gradient and no lighting.
-- `(114, 158, 216)` is the `background` times 255, truncated. Rounding would give `(115, 158, 217)`, and a gamma curve (2.2) a much lighter `(177, 205, 236)`.
+- `(114, 158, 216)` is the `background` times 255, truncated. Rounding would give `(115, 158, 217)`, and a gamma of 2.2 a much lighter `(177, 205, 236)`.
 - Both images hold bytes of 255, on the polished teal ball, where the ball's colour and the sky it reflects add up to more than 1. So the client clamps before converting: values above 1 don't wrap round to small bytes.
-- A lit point of the polished floor in `set.png` is `(144, 157, 174)`. With `colour × (ambient + n·l) + reflectivity × sky`, the values before conversion are 144.1, 157.1 and 174.7, and truncation gives exactly these three bytes. That formula is only a candidate: the lighting rules are still open, and one point does not prove it.
+- A lit point of the polished floor in `set.png` is `(144, 157, 174)`. With `colour × (ambient + n·l) + reflectivity × sky`, the values before conversion are 144.1, 157.1 and 174.7, and truncation gives exactly these three bytes. Section 2.2 states this formula, and checks it on the shadowed floor, `(47, 60, 77)`, too.
 
 **A flat sky, not a gradient.** *Ray Tracing in One Weekend* blends white and blue by the ray's height. That looks better, but the client's images don't show it, and `background` is a single colour in the file. A gradient would also need new fields and new rules.
 
