@@ -17,7 +17,7 @@ Status: Draft
 ### The file
 
 - A scene file MUST be JSON, as defined by RFC 8259, encoded in UTF-8. Its top level MUST be an object.
-- A field MUST NOT appear twice in the same object. JSON libraries disagree on which copy they keep.
+- A reader MUST refuse a file in which a field appears twice in the same object. JSON libraries disagree on which copy they keep, and many keep one without a word: a reader MUST check for this itself if its library doesn't.
 - Every number is read as an IEEE 754 double. A field defined below as an integer MUST hold a whole number.
 - Distances are in *units*, the same unit everywhere in the file and in its models. A unit has no physical size.
 - A field marked *required* MUST be present. A reader MUST refuse a file that misses a required field, or that holds a value of the wrong type or outside its range.
@@ -130,7 +130,8 @@ A plane has no edge: it goes on for ever.
 | `obj` | string | yes | The model's file, in OBJ format |
 | `position` | vector | yes | Where the model's origin goes |
 
-- `obj` is a relative path, with `/` between folders. It is resolved from the folder that holds the scene file. A reader MUST refuse an absolute path, a path with a `..` folder, and a file it can't find or read. A scene can only use models in its own folder or below it.
+- `obj` is a relative path, with `/` between folders. It is resolved from the folder that holds the scene file. A reader MUST refuse an absolute path and a path with a `..` folder. A scene can only use models in its own folder or below it.
+- The controller is the only program that opens the scene's files: part 04 sends the models to the workers. It MUST refuse a scene whose model it can't find or read, before it accepts any worker. A worker never looks for a model on its own disk.
 - `position` moves the model and nothing else: every vertex of the model is placed at `position + vertex`. No rotation, no scale. A model is used as it was exported, in the scene's axes.
 - The model's material is the scene's `material`. A reader MUST ignore the `.mtl` file.
 
@@ -184,13 +185,16 @@ Files a reader MUST refuse:
 | `"obj": "../models/monkey.obj"` | A path that leaves the scene's folder |
 | `"radius": 0` | A radius must be above 0 |
 | `"raduis": 1` added to the sphere | An unknown field in a `"1.0"` file |
-| `"obj": "models/chair.obj"`, with no such file | The model can't be found |
+| `"obj": "models/chair.obj"`, with no such file | The model can't be found: the controller refuses the scene |
+| `"radius": 1` twice in the same sphere | A repeated field |
 
 A file a version `"1.0"` reader MUST accept: `"version": "1.3"`, with a field `"fog": 0.2` at the top level. The minor version is higher than the reader knows, so it ignores `fog` and warns about it.
 
 ### JSON Schema
 
-[`01-scene-format.schema.json`](01-scene-format.schema.json) describes version `"1.0"` in JSON Schema (draft 2020-12). A group MAY use it to check files. It is informative: where it and this text disagree, this text wins. It accepts the client's `set-1/set.json` and refuses every file in the table above but the last one. It cannot check everything this part asks for: repeated fields, `screenCentre` equal to `eye`, a camera looking straight up or down, and whether the model file exists. A file with a higher minor version is outside the schema.
+[`01-scene-format.schema.json`](01-scene-format.schema.json) describes version `"1.0"` in JSON Schema (draft 2020-12). A group MAY use it to check files. It is informative: where it and this text disagree, this text wins. It accepts the client's `set-1/set.json` and refuses every file in the table above except the missing model and the repeated field. It cannot check everything this part asks for: repeated fields, `screenCentre` equal to `eye`, a camera looking straight up or down, and whether the model file exists.
+
+The schema checks version `"1.0"` only. A file with a higher minor version of major 1, such as the `"1.3"` file above, fails it. A reader MUST NOT refuse such a file because the schema fails on it.
 
 ## Rationale
 
@@ -206,10 +210,12 @@ A file a version `"1.0"` reader MUST accept: `"version": "1.3"`, with a field `"
 
 **One colour for the sky.** The client's renders show the sky as one flat colour, `(114, 158, 216)` in every sky pixel. Part 02 gives the evidence and the rules. This part only defines the field.
 
-**Axes.** The client's camera is at `z = -1`, looks through `z = 0`, and the objects are at `z = 8`, so the camera looks towards `+z`. The mirror ball, at `x = -2.7`, is on the left of the client's render, so `+x` is right. The floor faces `+y`, so `+y` is up. As a check, these axes and the camera rule put the red cube on the same pixels as the client's render: its top edge on row 300, its right edge at column 1848.
+**Axes.** The client's camera is at `z = -1`, looks through `z = 0`, and the objects are at `z = 8`, so the camera looks towards `+z`. The mirror ball, at `x = -2.7`, is on the left of the client's render, so `+x` is right. The floor faces `+y`, so `+y` is up. As a check, these axes and the camera rule put the red cube on the same pixels as the client's render: counting rows and columns from 0, as part 02 does, its first red row is 300 and its last red column is 1847.
 
 **A level screen, no `up` field.** The client's file has no `up` vector. A level screen is what a camera on a tripod does, and needs no new field. A later minor version can add an optional `up`.
 
 **No `..` in model paths.** A scene is sent to the workers with its models. A `..` path could make a worker read a file outside the scene's folder. Keeping models in the scene's folder, or below it, also means the folder can be moved or copied as a whole.
+
+**Faces cut as a fan.** A fan accepts any flat, convex face, whatever its number of corners, so a model exported with 5-corner faces still works. Refusing faces that are not 3 or 4 corners, as suggested in #1, was considered. Both give the same triangles on the client's models: `cube.obj` 12, `monkey.obj` 967, `sphere.obj` 80. A reader that refuses faces of 5 or more corners must change.
 
 **Only translation for meshes.** The client's models are exported already turned the right way: `monkey.obj` says it was "turned half a turn about y, to face the camera". Rotation and scale would be new rules that the client hasn't asked for.
