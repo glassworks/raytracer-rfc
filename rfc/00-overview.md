@@ -33,4 +33,14 @@ The client approves parts 06 and 07.
 
 ## Terms
 
-Define here every word the other parts use: controller, worker, render, task, result, report.
+The other parts use these words with this meaning only.
+
+| Term | Meaning |
+|---|---|
+| Controller | The program that is given the scene. It cuts the image into tasks, gives them to workers, puts the results together, and saves the image and the report. Started with `make controller`. |
+| Worker | A program that renders the tasks a controller gives it, and sends back the results. It knows only the controller's address, its group and its login. Started once with `make worker`, it serves every render after it. |
+| Render | One run of a controller on one scene: from the moment it accepts the scene to the moment it has saved the image and the report. |
+| Scene | A scene file in the format of part 01, with the OBJ models it names. Only the controller is given it. Part 04 says how workers receive it. |
+| Task | One piece of the image that the controller gives to one worker to render. Part 04 defines it. |
+| Result | What a worker sends back for one task: the pixels of that piece, as bytes. Part 04 defines it. |
+| Report | The record of one render, saved by the controller in `runs/` next to the image, in the format of part 06. |
