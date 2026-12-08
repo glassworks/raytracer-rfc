@@ -12,7 +12,7 @@ Status: Draft
 ## Specification
 
 1. A worker MUST connect over TCP to the controller's address and port, in the clear, and to nothing else.
-2. Every message, both ways, is a 4-byte unsigned length, big-endian, followed by that many bytes of UTF-8 JSON: one object with a string field `type`. A receiver MUST close the connection on a length of 0 or over 16 MiB (16 777 216 bytes), or on bytes that aren't such an object.
+2. Every message, both ways, is a 4-byte unsigned length, big-endian, followed by that many bytes of UTF-8 JSON: one object with a string field `type`. A receiver MUST close the connection on a length of 0 or over 64 MiB (67 108 864 bytes), or on bytes that aren't such an object. A controller MUST compute the size of its largest message, the scene of part 04, before it accepts any worker: if it is over 64 MiB, the controller MUST stop with a clear error instead of starting the render.
 3. The worker's first message MUST be `hello`. `group` and `login` MUST be non-empty strings, and `version` the integer 1.
 4. The controller MUST answer `welcome` with an `id`, a non-empty string unique to this connection, and keep the connection open. Two connections with the same login are two workers.
 5. Otherwise it MUST send `error` with a `reason`, then close. It MUST close a connection that hasn't sent `hello` within 10 seconds of opening.
@@ -40,5 +40,5 @@ On the wire, the first `hello` above is 68 bytes of JSON, so it starts with the 
 ## Rationale
 
 - **Length-prefixed JSON (#8):** every group can read JSON in C++, and the length says where a message ends, however TCP cuts or joins the bytes. Plain lines were considered: easier to type into `nc`, but a byte count makes the limit checkable before reading.
-- **16 MiB:** larger than any tile of a 1920×1080 picture, small enough that a corrupted length can't make anyone allocate gigabytes.
+- **64 MiB, checked by the controller first:** the cap stops a corrupted length from making anyone allocate gigabytes, and still leaves room for real models (set 1's scene is 116 KB in base64). Without the check, a scene over the cap would make every worker close, reconnect and receive it again, forever. Sending each OBJ file as its own message was considered: it changes part 04, and one large file could still be over the cap.
 - **No stop on error:** a worker that stopped on one controller's error would be lost to every later render.
