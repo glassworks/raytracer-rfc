@@ -13,14 +13,20 @@ Status: Draft
 
 ## Specification
 
+This draft answers only the reassignment deadline.
+
 ### Reassignment deadline
 
-To meet the 30-second deadline in [requirement 5](00-overview.md#the-clients-requirements), the controller MUST send the complete replacement `task` message to another worker within that deadline. [Part 04](04-tasks-and-results.md) defines the `task` message. The replacement worker may return its result after the deadline.
+For a worker with an unfinished tile, the controller MUST measure both the 15-second silence timeout and the 30-second reassignment deadline in [requirement 5](00-overview.md#the-clients-requirements) from the time it received that worker's last complete, valid protocol message. An incomplete frame leaves both timers unchanged. The controller MUST declare the worker lost when the silence timeout expires, or immediately if the connection closes first.
+
+When a worker is declared lost, the controller MUST give its unfinished tile priority over new work. Under the pull model in [Part 04](04-tasks-and-results.md), the controller MUST send the replacement `task` in response to a `ready` from another worker. If no such worker is ready, the tile MUST stay queued for the next eligible `ready` while it remains unfinished, including if the deadline has elapsed.
+
+The controller MUST finish sending the replacement `task` within the 30-second deadline. That send marks reassignment. The replacement attempt then follows the normal rendering rules.
 
 ## Examples
 
-Worker A freezes at t=0. Worker B becomes available at t=20 s, and the controller sends it the unfinished tile immediately. B returns a valid result at t=34 s. The controller meets the deadline by reassigning the tile at t=20 s.
+At t=0, the controller receives the last complete, valid message from worker A. At t=12 s, it receives only the length prefix of A's next message, and the frame remains incomplete. The controller declares A lost at t=15 s. Worker B sends `ready` at t=20 s and is sent the unfinished tile immediately. B returns a valid result at t=34 s. Reassignment happened at t=20 s, before the deadline at t=30 s.
 
 ## Rationale
 
-The deadline measures how quickly the controller moves unfinished work to another worker. The time needed to render the tile depends on the scene and the replacement worker.
+The last complete, valid message is an event the controller can observe. It gives the same timing rule for a silent connection and one that stalls partway through a frame. After a silence timeout, the remaining 15 seconds cover both waiting for another worker's `ready` and sending the replacement `task`. Part 04's tile-sizing rule limits how long a healthy worker stays busy before it can request work again.
