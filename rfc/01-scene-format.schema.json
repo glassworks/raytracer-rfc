@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scene file, version 1.0 (part 01)",
+  "description": "Informative. Where this schema and rfc/01-scene-format.md disagree, the text wins.",
+  "type": "object",
+  "required": ["image", "camera", "reflections", "ambient", "background", "sun", "objects"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "string", "pattern": "^1\\.0$" },
+    "image": {
+      "type": "object",
+      "required": ["width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "required": ["eye", "screenCentre", "screenWidth"],
+      "additionalProperties": false,
+      "properties": {
+        "eye": { "$ref": "#/$defs/vector" },
+        "screenCentre": { "$ref": "#/$defs/vector" },
+        "screenWidth": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "reflections": { "type": "integer", "minimum": 0 },
+    "ambient": { "type": "number", "minimum": 0, "maximum": 1 },
+    "background": { "$ref": "#/$defs/colour" },
+    "sun": {
+      "type": "object",
+      "required": ["direction"],
+      "additionalProperties": false,
+      "properties": {
+        "direction": { "$ref": "#/$defs/nonZeroVector" }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/sphere" },
+          { "$ref": "#/$defs/plane" },
+          { "$ref": "#/$defs/mesh" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "vector": {
+      "type": "object",
+      "required": ["x", "y", "z"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    },
+    "nonZeroVector": {
+      "$ref": "#/$defs/vector",
+      "not": {
+        "properties": {
+          "x": { "const": 0 },
+          "y": { "const": 0 },
+          "z": { "const": 0 }
+        }
+      }
+    },
+    "colour": {
+      "type": "object",
+      "required": ["r", "g", "b"],
+      "additionalProperties": false,
+      "properties": {
+        "r": { "type": "number", "minimum": 0, "maximum": 1 },
+        "g": { "type": "number", "minimum": 0, "maximum": 1 },
+        "b": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "material": {
+      "type": "object",
+      "required": ["colour", "reflectivity"],
+      "additionalProperties": false,
+      "properties": {
+        "colour": { "$ref": "#/$defs/colour" },
+        "reflectivity": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "sphere": {
+      "type": "object",
+      "required": ["type", "position", "material", "radius"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "sphere" },
+        "name": { "type": "string" },
+        "position": { "$ref": "#/$defs/vector" },
+        "material": { "$ref": "#/$defs/material" },
+        "radius": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "plane": {
+      "type": "object",
+      "required": ["type", "position", "material", "normal"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "plane" },
+        "name": { "type": "string" },
+        "position": { "$ref": "#/$defs/vector" },
+        "material": { "$ref": "#/$defs/material" },
+        "normal": { "$ref": "#/$defs/nonZeroVector" }
+      }
+    },
+    "mesh": {
+      "type": "object",
+      "required": ["type", "position", "material", "obj"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "mesh" },
+        "name": { "type": "string" },
+        "position": { "$ref": "#/$defs/vector" },
+        "material": { "$ref": "#/$defs/material" },
+        "obj": {
+          "type": "string",
+          "minLength": 1,
+          "allOf": [
+            { "not": { "pattern": "^(/|\\\\|[A-Za-z]:)" } },
+            { "not": { "pattern": "(^|/)\\.\\.(/|$)" } }
+          ]
+        }
+      }
+    }
+  }
+}
