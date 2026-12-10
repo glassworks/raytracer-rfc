@@ -14,7 +14,7 @@ Status: Draft
 
 ## Specification
 
-This draft answers two questions: the colour of a ray that hits nothing (2.1), and how a colour becomes a byte (2.3). Section 2.2 is for shadows and ambient. The other questions are still open.
+This draft answers three questions: the colour of a ray that hits nothing (2.1), how a colour becomes a byte (2.3), and which ray goes through a pixel (2.4). Section 2.2 is for shadows and ambient. The other questions are still open.
 
 ### 2.1 A ray that hits nothing: the sky
 
@@ -40,6 +40,35 @@ byte = floor(255 × min(max(c, 0), 1))
 - A renderer MUST NOT apply gamma correction or any other curve. The PNG holds the bytes as computed.
 - Clamping happens once, on the pixel's final colour. A renderer MUST NOT clamp the colours it adds up while computing that pixel.
 
+### 2.4 From pixel to ray
+
+Pixel (0, 0) is the top-left pixel of the image. The column grows to the right, the row grows downwards.
+
+The camera of part 01 gives three unit vectors. Write `f = (fx, fy, fz)` for `forward`:
+
+```text
+forward  = normalise(screenCentre - eye)
+right    = (fz, 0, -fx) / sqrt(fx² + fz²)
+screenUp = (-fx × fy, fx² + fz², -fy × fz) / sqrt(fx² + fz²)
+```
+
+`right` is `normalise(up × forward)` and `screenUp` is `forward × right`, with `up = (0, 1, 0)`. They are written out in full so that nobody has to choose a hand for the cross product. `right` is level, and `screenUp` always has a positive `y`, as part 01 requires.
+
+The ray of pixel (column, row) goes through the centre of that pixel on the screen:
+
+```text
+pixelSize   = screenWidth / image.width
+u           = (column + 0.5 - image.width / 2) × pixelSize
+v           = (image.height / 2 - row - 0.5) × pixelSize
+pixelCentre = screenCentre + u × right + v × screenUp
+origin      = eye
+direction   = normalise(pixelCentre - eye)
+```
+
+- A renderer MUST trace exactly one ray from the camera for each pixel, through its centre, as above. It MUST NOT add rays at other points of the pixel (no anti-aliasing) or move them at random.
+- The direction MUST be a unit vector.
+- The divisions by 2 are on real numbers: `image.width / 2` is 960.0 for 1920, and 1.5 for 3. Integer division would move every ray by half a pixel when the size is odd.
+
 ## Examples
 
 The sky of the client's `set-1`, `background` `{ "r": 0.45, "g": 0.62, "b": 0.85 }`:
@@ -62,6 +91,16 @@ A colour out of range, `(1.2, 0.5, -0.1)`:
 | × 255 | 255 | 127.5 | 0 |
 | Byte | **255** | **127** | **0** |
 
+The camera of the client's `set-1`: `eye` `(0, 0, -1)`, `screenCentre` `(0, 0, 0)`, `screenWidth` 1, image 1920 × 1080:
+
+- `forward = (0, 0, 1)`, `right = (1, 0, 0)`, `screenUp = (0, 1, 0)`, `pixelSize = 1 / 1920`.
+- Pixel (0, 0), top left: `u = (0.5 - 960) / 1920 = -0.499740`, `v = (540 - 0.5) / 1920 = 0.280990`. The ray starts at `(0, 0, -1)` with direction `(-0.433542, 0.243769, 0.867536)`.
+- Pixel (1919, 1079), bottom right: direction `(0.433542, -0.243769, 0.867536)`.
+- The screen's centre falls between four pixels, because 1920 and 1080 are even. Pixel (959, 539) has `u = -0.000260` and `v = 0.000260`.
+- The centre of the mirror ball, `(-2.7, 0, 8)`, is 9 units in front of the eye, so it crosses the screen at `u = -2.7 / 9 = -0.3`: between columns 383 and 384, on the left of the image, as in `set.png`.
+
+A camera that looks down, `forward = (0, -0.6, 0.8)`: `right = (0.8, 0, 0) / 0.8 = (1, 0, 0)` and `screenUp = (0, 0.64, 0.48) / 0.8 = (0, 0.8, 0.6)`. The top of the screen leans away from the eye.
+
 ## Rationale
 
 **The client's renders are the evidence.** We read the pixels of `client/set-1/set.png` and `client/test-scene.png`:
@@ -78,3 +117,18 @@ A colour out of range, `(1.2, 0.5, -0.1)`:
 **Clamp the final colour only.** Clamping each light or reflection on its own would darken bright mirrors. The 255 bytes on the client's teal ball show that the sum goes above 1 before clamping.
 
 **Floating point.** Truncation makes a tiny error visible. With IEEE 754 doubles, `(0.1 + 0.7) × 255` gives `203.99999999999997`, truncated to 203, while `0.8 × 255` gives exactly 204 (example from Makhtar99, issue #2). Two renderers that add up the same colours in a different order can differ by 1 in a channel. Part 07's tolerance must allow a difference of 1 per channel.
+
+**From pixel to ray: checked on the client's image.** In the top half of `set.png`, a ray that misses the mirror ball meets only sky. We traced the ray of each of those pixels with 2.4 and asked whether it hits the ball. Each pixel whose ray hits it is not sky, and each pixel whose ray misses it is sky: 0 pixels wrong on the ball's outline. The other choices:
+
+| Option | Pixels wrong on the ball's outline |
+|---|---|
+| **2.4: `right = up × forward`, through the pixel's centre** | **0** |
+| Through the pixel's top-left corner (no `+ 0.5`) | 174 |
+| Through its bottom-right corner (`+ 1`) | 268 |
+| `right = forward × up`: the image mirrored | 52,645 |
+
+**One ray per pixel.** Several rays per pixel (anti-aliasing) give smoother edges, but every group would have to use the same points and the same average, and an edge pixel would get a blend of colours. The client's image has no blend there: no pixel just outside the outline takes any colour from the ball, as one ray through the centre gives.
+
+**Components, not a cross product.** Part 01 calls the axes left-handed, and picturing a cross product with the wrong hand is an easy mistake. Writing the components out removes that doubt: for `set-1`, `right` is `(1, 0, 0)`, `+x`, which part 01 says is right.
+
+The formula for `u` and `v` was proposed by @peughouia in issue #2.
