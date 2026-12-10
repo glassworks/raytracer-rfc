@@ -116,9 +116,6 @@ Every object has these fields:
 | `colour` | colour | yes | | The surface's own colour |
 | `reflectivity` | number | yes | 0 to 1 | 0: not polished at all. 1: a perfect mirror. Part 02 says how the surface's colour and the reflected colour mix |
 
-```json
-{ "colour": { "r": 0.5, "g": 0.5, "b": 0.5 }, "reflectivity": 0.3 }
-```
 
 #### Sphere
 
@@ -127,9 +124,6 @@ Every object has these fields:
 | `position` | vector | yes | | The centre |
 | `radius` | number | yes | > 0 | The radius, in units |
 
-```json
-{ "position": { "x": -2.7, "y": 0, "z": 8 }, "radius": 1 }
-```
 
 #### Plane
 
@@ -140,9 +134,6 @@ Every object has these fields:
 
 A plane has no edge: it goes on for ever.
 
-```json
-{ "position": { "x": 0, "y": -1, "z": 8 }, "normal": { "x": 0, "y": 1, "z": 0 } }
-```
 
 #### Mesh
 
@@ -156,9 +147,6 @@ A plane has no edge: it goes on for ever.
 - `position` moves the model and nothing else: every vertex of the model is placed at `position + vertex`. No rotation, no scale. A model is used as it was exported, in the scene's axes.
 - The model's material is the scene's `material`. A reader MUST ignore the `.mtl` file.
 
-```json
-{ "obj": "models/cube.obj", "position": { "x": 2, "y": -1, "z": 8 } }
-```
 
 #### What a reader takes from an OBJ file
 
