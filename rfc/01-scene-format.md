@@ -141,7 +141,7 @@ Every object has these fields:
 A plane has no edge: it goes on for ever.
 
 ```json
-{ "colour": { "r": 0.5, "g": 0.5, "b": 0.5 }, "reflectivity": 0.3 }
+{ "position": { "x": 0, "y": -1, "z": 8 }, "normal": { "x": 0, "y": 1, "z": 0 } }
 ```
 
 #### Mesh
