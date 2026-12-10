@@ -2,6 +2,8 @@
 
 The client's `cube.obj` (6 squares, so 12 triangles), red and matte, on a matte grey floor, `reflections` 0. The camera is a bit higher, at y = 2, so the top of the cube shows. It tests reading an OBJ file, triangles and their normals.
 
+In this copy of `cube.obj`, the corners of the front face are in reverse order, so its normal points away from the camera. A correct renderer turns the normal towards the ray and gives the same image. A renderer that skips back faces, or doesn't turn the normal, is wrong on the front face.
+
 Check pixels:
 
 | Pixel | What | Bytes | How |
