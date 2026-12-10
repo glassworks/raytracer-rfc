@@ -42,5 +42,8 @@ The other parts use these words with this meaning only.
 | Render | One run of a controller on one scene: from the moment it accepts the scene to the moment it has saved the image and the report. |
 | Scene | A scene file in the format of part 01, with the OBJ models it names. Only the controller is given it. Part 04 says how workers receive it. |
 | Task | One piece of the image that the controller gives to one worker to render. Part 04 defines it. |
+| Tile | The piece of the image of one task. "No tile is lost" means every piece of the image ends up rendered. |
+| Attempt | One sending of a task to one worker. A task given again to another worker is a new attempt of the same task. |
 | Result | What a worker sends back for one task: the pixels of that piece, as bytes. Part 04 defines it. |
-| Report | The record of one render, saved by the controller in `runs/` next to the image, in the format of part 06. |
+| Report | The record of one render, saved by the controller in that render's folder in `runs/`, in the format of part 06. |
+| Gateway | The client's relay between the workers and the controller. Every worker connects through it, and it records who rendered what. |
