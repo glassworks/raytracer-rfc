@@ -14,7 +14,7 @@ Status: Draft
 
 ## Specification
 
-This draft answers three questions: the colour of a ray that hits nothing (2.1), how a colour becomes a byte (2.3), and which ray goes through a pixel (2.5). Section 2.2 is for shadows and ambient. The other questions are still open.
+This draft answers: the colour of a ray that hits nothing (2.1), shadows, `ambient` and both sides of a triangle (2.2), how a colour becomes a byte (2.3), and which ray goes through a pixel (2.5). Mirrors (2.4) are still open.
 
 ### 2.1 A ray that hits nothing: the sky
 
@@ -23,6 +23,20 @@ This draft answers three questions: the colour of a ray that hits nothing (2.1),
 - The sky is one flat colour. A renderer MUST NOT make it depend on the ray's direction: no gradient, no horizon line, no sun disc.
 - Neither the sun nor `ambient` changes the sky. A renderer MUST NOT light it or shade it.
 - A shadow ray that hits nothing means the point is lit. It gives no colour of its own.
+
+### 2.2 Shadows, ambient and both sides of a triangle
+
+P is the hit point, and D the direction of the ray that hit it. N is the unit normal at P, turned towards the ray: if N · D > 0, use −N. L = −normalise(sun.direction) is the unit vector from P towards the sun. `c` is the material's `colour` and `a` the scene's `ambient`.
+
+1. Every surface is seen from both sides: N is always turned towards the ray, as above. A triangle looks the same whatever the order of its corners.
+2. A worker MUST trace a shadow ray from P along L. Like every ray that starts on a surface, it MUST ignore hits with t ≤ 1e-4.
+3. If the shadow ray hits any shape, P is in shadow. Every shape blocks the sun: a mirror too, and a triangle whichever way it faces. If the shadow ray hits nothing, P is lit.
+4. The own colour of the hit MUST be:
+   - lit: `c × (a + max(0, N · L))`
+   - in shadow: `c × a`
+
+   When the sun is behind the surface (N · L < 0), the point gets `c × a`, as in shadow.
+5. The colour of the hit is its own colour, plus what it reflects if it is polished (mirrors, 2.4, still open). It becomes a byte as 2.3 says.
 
 ### 2.3 From colour to byte
 
@@ -75,6 +89,15 @@ The sky of the client's `set-1`, `background` `{ "r": 0.45, "g": 0.62, "b": 0.85
 
 Every sky pixel of the client's `set.png` and `test-scene.png` is `(114, 158, 216)`. Rounding would give `(115, 158, 217)`.
 
+**The floor of the client's set** (`client/set-1/set.json`): colour 0.5, reflectivity 0.3, `ambient` 0.1, sun direction (1, −1.5, 0.8). N = (0, 1, 0), so N · L = 1.5 / √3.89 = 0.7605. The floor reflects the sky, so 0.3 × sky is added:
+
+| | Own colour | + 0.3 × sky | Bytes | Pixels in set.png |
+|---|---|---|---|---|
+| Lit | 0.5 × (0.1 + 0.7605) = 0.4303 | (0.5653, 0.6163, 0.6853) | (144, 157, 174) | 364,685 |
+| In shadow | 0.5 × 0.1 = 0.05 | (0.185, 0.236, 0.305) | (47, 60, 77) | 27,622 |
+
+**Both sides.** The same triangle written with its corners (A, B, C) or (A, C, B) MUST give the same image.
+
 A colour out of range, `(1.2, 0.5, -0.1)`:
 
 | | Red | Green | Blue |
@@ -102,6 +125,22 @@ The last one is the top-left pixel of the red cube's front face. The face is 8 u
 - `(114, 158, 216)` is the `background` times 255, truncated. Rounding would give `(115, 158, 217)`, and a gamma of 2.2 a much lighter `(177, 205, 236)`.
 - Both images hold bytes of 255, on the polished teal ball, where the ball's colour and the sky it reflects add up to more than 1. So the client clamps before converting: values above 1 don't wrap round to small bytes.
 - A lit point of the polished floor in `set.png` is `(144, 157, 174)`. With `colour × (ambient + n·l) + reflectivity × sky`, the values before conversion are 144.1, 157.1 and 174.7, and truncation gives exactly these three bytes. Section 2.2 states this formula, and checks it on the shadowed floor, `(47, 60, 77)`, too.
+
+**Ambient: the client's render decides.** Three options were compared in issue #2:
+
+| Option | Lit floor | Pixels in set.png |
+|---|---|---|
+| A. `a × c + (1 − a) × c × N · L` | (134, 147, 165) | 0 |
+| B. `c × (a + N · L)` | (144, 157, 174) | 364,685 |
+| C. No ambient: shadow is black | shadow (34, 47, 65) | 0 |
+
+Only B gives the client's pixels.
+
+**Every shape blocks the sun.** The client's README says "every object casts a shadow". A triangle that blocked the sun from one side only would make a mesh with its corners in the "wrong" order cast no shadow.
+
+**Both sides of a triangle.** The corner order of an OBJ file isn't guaranteed (issues #1 and #2). Hiding the faces that point away from the camera would also need a second rule for shadow and reflected rays, where "facing the camera" means nothing (issue #23).
+
+**t > 1e-4 rather than starting at P + εN** (issue #2): most groups already do it, and it is the same rule for shadow and reflected rays. L is a unit vector, so 1e-4 is a distance.
 
 **A flat sky, not a gradient.** *Ray Tracing in One Weekend* blends white and blue by the ray's height. That looks better, but the client's images don't show it, and `background` is a single colour in the file. A gradient would also need new fields and new rules.
 
