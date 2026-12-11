@@ -22,7 +22,9 @@ The message carries the scene object and the bytes of every distinct OBJ file it
 
 A free worker asks for work. It sends `ready` and the controller answers with exactly one `task`, `idle`, or `done`. This is not a free exchange: the controller MUST NOT send a `task` the worker did not ask for, and MUST NOT send a second `task` until the first comes back as `result` or `task-error`, or part 05 gives that rectangle to someone else.
 
-The controller MUST answer every `ready`. If the worker has sent `ready` and received no `task`, `idle`, or `done` within 1 second, it MUST send `ready` again. A repeated `ready`, while that worker has no task outstanding, is the same request. It does not ask for a second task, and the worker is not lost.
+The controller MUST answer every `ready` from a worker that has no task outstanding. If the worker has sent `ready` and received no `task`, `idle`, or `done` within 1 second, it MUST send `ready` again. A repeated `ready`, while that worker has no task outstanding, is the same request. It does not ask for a second task, and the worker is not lost.
+
+A `ready` from a worker that has a task outstanding asks for nothing. The controller MUST ignore it: it sends no answer.
 
 If a `task` arrives while the worker is still rendering, the worker MUST NOT start it. It sends `task-error` for that id, with the reason `busy`, keeps the connection open, and finishes the task it already has.
 
@@ -86,6 +88,8 @@ It sends `ready` again. `12288` is `64 * 64 * 3`. The first byte of `pixels` is 
 
 A second `task` that arrives before this `result` gets `{ "type": "task-error", "id": "<that id>", "reason": "busy" }`. The worker still returns `t-0042`.
 
+A worker is frozen at the client's gateway for 6 seconds, just after a `result`. Its `ready` gets no answer, so it sends `ready` again every second. When the freeze ends, the controller receives six `ready` at once. It answers the first with a `task`. The worker now has a task outstanding, so the controller ignores the five others.
+
 ## Rationale
 
 A rectangle leaves the cut to the controller. 64 by 64 is a size two groups can check. A rule that says "small enough for this worker" cannot be checked, because a debug build and a laptop are not in the message.
@@ -93,6 +97,8 @@ A rectangle leaves the cut to the controller. 64 by 64 is a size two groups can 
 The scene is sent once per connection, and the connection ends with the render. Sending it with every task would repeat the models. Keeping it across a new scene would let a worker render with the wrong files. Closing the connection throws the old scene away, which is the same rule part 03 already uses when the controller goes away.
 
 The worker asks, one task at a time. A free chat would let a task arrive while the worker is busy. `task-error` with `busy` tells the controller that this task was not taken, without dropping the one already running. A `ready` that gets no answer is sent again, so one lost reply does not retire the worker. TCP usually delivers the bytes. The repeat covers a controller that did not answer.
+
+A `ready` from a worker that has a task gets no answer (Victan78, #10). A `task` is forbidden there. An `idle` makes the worker send `ready` again 200 ms later, when it has its next task, so the copies never stop. The client's gateway makes this common: after a `freeze`, every `ready` the worker repeated arrives at once. Measured behind the gateway, with a task of 1 second and a freeze of 6: a controller that answers `idle` then takes 2.0 seconds for each task instead of 1.0, until the end of the render. A controller that ignores them takes 1.0 again at once.
 
 The id names the rectangle. Issue 5 says a second worker on a slow tile is a second attempt of the same id, not a new one. The controller keeps the first result that passes the format checks and the part 07 comparison. A result that fails either does not complete the rectangle, so a later one still can.
 
