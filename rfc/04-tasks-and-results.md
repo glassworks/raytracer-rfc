@@ -31,7 +31,7 @@ If a `task` arrives while the worker is still rendering, the worker MUST NOT sta
 ```json
 {
   "type": "scene",
-  "scene": "<base64 of the scene file>",
+"scene": { "image": { "width": 1920, "height": 1080 }, "camera": { "...": "..." }, "objects": ["..."] },
   "files": [{ "path": "models/monkey.obj", "bytes": "<base64>" }]
 }
 ```
