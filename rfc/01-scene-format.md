@@ -181,6 +181,27 @@ The smallest valid scene: a sky, and nothing in it.
   "ambient": 0.1,
   "background": { "r": 0.45, "g": 0.62, "b": 0.85 },
   "sun": { "direction": { "x": 1, "y": -1.5, "z": 0.8 } },
+  "objects": []
+}
+```
+
+Every pixel of its image is the sky.
+
+The same scene with one object of each type: a sphere, a plane and a mesh.
+
+```json
+{
+  "version": "1.0",
+  "image": { "width": 320, "height": 180 },
+  "camera": {
+    "eye": { "x": 0, "y": 0, "z": -1 },
+    "screenCentre": { "x": 0, "y": 0, "z": 0 },
+    "screenWidth": 1
+  },
+  "reflections": 0,
+  "ambient": 0.1,
+  "background": { "r": 0.45, "g": 0.62, "b": 0.85 },
+  "sun": { "direction": { "x": 1, "y": -1.5, "z": 0.8 } },
   "objects": [
     {
       "type": "sphere",
@@ -206,8 +227,6 @@ The smallest valid scene: a sky, and nothing in it.
   ]
 }
 ```
-
-Every pixel of its image is the sky.
 
 Files a reader MUST refuse:
 
