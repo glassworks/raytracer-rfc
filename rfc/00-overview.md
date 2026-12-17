@@ -4,7 +4,21 @@
 |---|---|
 | Status | Draft |
 | Version | 0.1 |
-| Editors | One per group: name and group |
+| Editors | One per group, in the table below |
+
+| Group | Editor |
+|---|---|
+| 1 | Makhtar Diouf |
+| 2 | Aksil Sadi |
+| 3 | Mathis Borges |
+| 4 | William Vandal |
+| 5 | Ivane Kastner |
+| 6 | not known yet |
+| 7 | Berol Kuicheu |
+| 8 | Ange Fred Peughouia |
+| 9 | not known yet |
+| 10 | Dhiki Estelle Kafechina |
+| 11 | Benjamin Leclerc |
 
 ## Summary
 
